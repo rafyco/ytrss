@@ -79,17 +79,22 @@ def youtube_main_wrapper(*args: str, show_output: bool = False) -> tuple[int, st
 
 
 class YtDlsArguments:
-    def __init__(self, configuration: YtrssConfiguration) -> None:
+    def __init__(self, configuration: YtrssConfiguration, use_cookies: bool = True) -> None:
         self._cookie_path = os.path.join(configuration.database_path, "cookies.txt")
         self._download_args = configuration.args
+        self._use_cookies = use_cookies
 
     @property
     def cookie_file(self) -> str:
         return self._cookie_path
 
     @property
+    def has_cookies(self) -> bool:
+        return os.path.isfile(self._cookie_path)
+
+    @property
     def cookies_args(self) -> List[str]:
-        if os.path.isfile(self._cookie_path):
+        if self._use_cookies and self.has_cookies:
             return ["--cookies", self.cookie_file]
         return []
 
@@ -107,3 +112,25 @@ class YtDlsArguments:
             *self.default_args,
             *self._download_args,
         ]
+
+
+def youtube_with_cookie_fallback(
+        configuration: YtrssConfiguration,
+        *args: str,
+        download: bool = False,
+        show_output: bool = False,
+) -> tuple[int, str, str]:
+    """
+    Run yt_dlp without cookies, and run it again with cookies when it fails and a cookie file exists
+    """
+    def run(arguments: YtDlsArguments) -> tuple[int, str, str]:
+        base = arguments.download_args if download else arguments.default_args
+        return youtube_main_wrapper(*base, *args, show_output=show_output)
+
+    result = run(YtDlsArguments(configuration, use_cookies=False))
+    with_cookies = YtDlsArguments(configuration)
+    if result[0] == 0 or not with_cookies.has_cookies:
+        return result
+
+    logger.info("yt-dlp failed without cookies, retrying with %s", with_cookies.cookie_file)
+    return run(with_cookies)
