@@ -12,7 +12,7 @@ from ytrss.plugins.youtube_dl.movie import YouTubeMovie
 from ytrss.plugins.youtube_dl.plugin import YouTubeDlPlugin
 from ytrss.plugins.youtube_dl.youtube_downloader import YouTubeDownloader
 
-WRAPPER = "ytrss.plugins.youtube_dl.wrapper.youtube_main_wrapper"
+WRAPPER = "ytrss.plugins.youtube_dl.wrapper.ytdlp_wrapper"
 
 
 class TestYouTubeDownloader(unittest.TestCase):
@@ -74,7 +74,7 @@ class TestYouTubeDownloader(unittest.TestCase):
         self.assertEqual(str(error), "ERROR: [youtube] abc: Video unavailable")
 
     def test_cookie_error_after_fallback(self) -> None:
-        """ The error of the retry with cookies decides about the raised error """
+        """ The error of the retry without cookies decides about the raised error """
         with open(os.path.join(self.configuration.database_path, "cookies.txt"), "w", encoding="utf-8") as file:
             file.write("# Netscape HTTP Cookie File\n")
         message = "ERROR: [youtube] abc: Sign in to confirm you're not a bot. Use --cookies for the authentication."
@@ -85,7 +85,8 @@ class TestYouTubeDownloader(unittest.TestCase):
                 YouTubeDownloader(self.movie, self.configuration).download()
 
         self.assertEqual(wrapper.call_count, 2)
-        self.assertIn("--cookies", wrapper.call_args.args)
+        self.assertIn("--cookies", wrapper.call_args_list[0].args)
+        self.assertNotIn("--cookies", wrapper.call_args.args)
         self.assertEqual(str(context.exception), message)
 
     def test_file_not_downloaded(self) -> None:

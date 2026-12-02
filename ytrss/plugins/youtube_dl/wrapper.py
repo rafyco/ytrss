@@ -39,7 +39,7 @@ class _Tee(TextIOBase):
         return self._string.getvalue()
 
 
-def youtube_main_wrapper(*args: str, show_output: bool = False) -> tuple[int, str, str]:
+def ytdlp_wrapper(*args: str, show_output: bool = False) -> tuple[int, str, str]:
     """
     A wrapper to yt_dlp function with output values
     """
@@ -114,23 +114,23 @@ class YtDlsArguments:
         ]
 
 
-def youtube_with_cookie_fallback(
+def youtube_main_wrapper(
         configuration: YtrssConfiguration,
         *args: str,
         download: bool = False,
         show_output: bool = False,
 ) -> tuple[int, str, str]:
     """
-    Run yt_dlp without cookies, and run it again with cookies when it fails and a cookie file exists
+    Run yt_dlp with cookies (when a cookie file exists), and run it again without cookies when it fails
     """
     def run(arguments: YtDlsArguments) -> tuple[int, str, str]:
         base = arguments.download_args if download else arguments.default_args
-        return youtube_main_wrapper(*base, *args, show_output=show_output)
+        return ytdlp_wrapper(*base, *args, show_output=show_output)
 
-    result = run(YtDlsArguments(configuration, use_cookies=False))
     with_cookies = YtDlsArguments(configuration)
+    result = run(with_cookies)
     if result[0] == 0 or not with_cookies.has_cookies:
         return result
 
-    logger.info("yt-dlp failed without cookies, retrying with %s", with_cookies.cookie_file)
-    return run(with_cookies)
+    logger.info("yt-dlp failed with %s, retrying without cookies", with_cookies.cookie_file)
+    return run(YtDlsArguments(configuration, use_cookies=False))
