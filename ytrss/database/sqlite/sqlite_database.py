@@ -23,8 +23,11 @@ class SqliteDatabase(Database):
     @contextmanager
     def _database_handler(self) -> Iterator[Connection]:
         conn = sqlite3.connect(self._db_file)
-        yield conn
-        conn.close()
+        try:
+            yield conn
+        finally:
+            # Closing also rolls back a transaction left by a failed statement, which would lock the database
+            conn.close()
 
     def __init__(self, configuration: YtrssConfiguration, plugin_manager: PluginManager):
         self._plugin_manager = plugin_manager
