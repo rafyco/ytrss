@@ -9,7 +9,7 @@ from ytrss.core.helpers.files import cwd
 from ytrss.core.helpers.logging import logger
 from ytrss.core.helpers.typing import Path
 from ytrss.plugins.youtube_dl.movie import YouTubeMovie
-from ytrss.plugins.youtube_dl.wrapper import youtube_main_wrapper, YtDlsArguments
+from ytrss.plugins.youtube_dl.wrapper import youtube_with_cookie_fallback
 
 
 def _download_error(status: int, stderr: str) -> DownloadMovieError:
@@ -44,11 +44,12 @@ class YouTubeDownloader:
 
         with cwd(self.configuration.cache_path):
             logger.info("Downloading movie: [%s] %s", self._movie.url, self._movie.title)
-            status, _, stderr = youtube_main_wrapper(
-                *YtDlsArguments(self.configuration).download_args,
+            status, _, stderr = youtube_with_cookie_fallback(
+                self.configuration,
                 '-o',
                 self._movie.identity,
                 self._movie.url,
+                download=True,
                 show_output=True
             )
 

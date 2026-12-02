@@ -7,7 +7,7 @@ from ytrss.core.entity.movie import Movie
 from ytrss.core.entity.source_downloader import SourceDownloader, SourceDownloaderError
 from ytrss.core.helpers.typing import Url
 from ytrss.plugins.youtube_dl.movie import YouTubeMovie
-from ytrss.plugins.youtube_dl.wrapper import youtube_main_wrapper, YtDlsArguments
+from ytrss.plugins.youtube_dl.wrapper import youtube_with_cookie_fallback
 
 
 class YouTubeDlSourceDownloader(SourceDownloader):
@@ -20,8 +20,8 @@ class YouTubeDlSourceDownloader(SourceDownloader):
         self.url = source.url
         self.destination = source.destination
         self._configuration = configuration
-        status, output, error = youtube_main_wrapper(
-            *YtDlsArguments(self._configuration).default_args,
+        status, output, error = youtube_with_cookie_fallback(
+            self._configuration,
             '--flat-playlist',
             '--playlist-end',
             '20', '--print',
