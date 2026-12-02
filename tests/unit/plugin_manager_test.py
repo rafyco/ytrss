@@ -4,7 +4,10 @@ Tests of downloading a movie by plugin manager.
 
 import unittest
 from typing import List, Optional
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
+
+from ytrss.configuration.entity.destination_info import DestinationId
+from ytrss.configuration.entity.source import Source
 
 from ytrss.core.entity.downloaded_movie import DownloadedMovie
 from ytrss.core.entity.movie import Movie, MovieError
@@ -12,6 +15,14 @@ from ytrss.core.entity.plugin import Plugin
 from ytrss.core.helpers.exceptions import CookieError, DownloadMovieError
 from ytrss.core.helpers.typing import Url
 from ytrss.core.managers.plugin_manager import PluginManager
+from ytrss.plugins.polskie_radio.movie import PolskieRadioMovie
+from ytrss.plugins.polskie_radio.plugin import PolskieRadioPlugin
+from ytrss.plugins.polskie_radio.source_downloader import PolskieRadioSourceDownloader
+from ytrss.plugins.youtube_dl.plugin import YouTubeDlPlugin
+from tests.unit.polskie_radio_page_test import SHOW_URL, show_html
+
+POLSKIE_RADIO_GET = "ytrss.plugins.polskie_radio.page.requests.get"
+YOUTUBE_URL = "https://www.youtube.com/watch?v=abc"
 
 
 class StubPlugin(Plugin):
@@ -114,6 +125,64 @@ class TestPluginManagerCreateMovie(unittest.TestCase):
 
         with self.assertRaisesRegex(MovieError, "^$"):
             manager.create_movie(Url("https://example.com"))
+
+
+def create_source(url: str) -> Source:
+    """ Create a source with given url """
+    source = Source()
+    source.url = url
+    source.destination = DestinationId("dest")
+    return source
+
+
+class TestPluginManagerPolskieRadio(unittest.TestCase):
+    """
+    Tests of choosing the Polskie Radio plugin
+    """
+
+    def setUp(self) -> None:
+        self.manager = PluginManager(MagicMock())
+
+    def test_plugin_before_youtube_dl(self) -> None:
+        """ Polskie Radio plugin is asked before yt-dlp, which accepts any url """
+        plugin_types = [type(plugin) for plugin in self.manager.plugins]
+
+        self.assertLess(plugin_types.index(PolskieRadioPlugin), plugin_types.index(YouTubeDlPlugin))
+
+    def test_show_source(self) -> None:
+        """ A Polskie Radio show url gives a Polskie Radio source downloader """
+        with patch(POLSKIE_RADIO_GET, return_value=MagicMock(text=show_html())):
+            source_downloader = self.manager.create_source_downloader(create_source(SHOW_URL))
+
+        self.assertIsInstance(source_downloader, PolskieRadioSourceDownloader)
+
+    def test_show_movie(self) -> None:
+        """ A Polskie Radio movie url gives a Polskie Radio movie """
+        with patch(POLSKIE_RADIO_GET, return_value=MagicMock(text=show_html())):
+            movie = self.manager.create_movie(Url(f"{SHOW_URL}#3758161"))
+
+        self.assertIsInstance(movie, PolskieRadioMovie)
+
+    def test_youtube_source(self) -> None:
+        """ A YouTube url still goes to the yt-dlp plugin """
+        youtube_source_downloader = MagicMock()
+        with patch(POLSKIE_RADIO_GET) as get, \
+                patch("ytrss.plugins.youtube_dl.plugin.YouTubeDlSourceDownloader",
+                      return_value=youtube_source_downloader):
+            source_downloader = self.manager.create_source_downloader(create_source(YOUTUBE_URL))
+
+        self.assertIs(source_downloader, youtube_source_downloader)
+        get.assert_not_called()
+
+    def test_youtube_movie(self) -> None:
+        """ A YouTube movie url still goes to the yt-dlp plugin """
+        youtube_movie = MagicMock()
+        with patch(POLSKIE_RADIO_GET) as get, \
+                patch("ytrss.plugins.youtube_dl.plugin.YouTubeMovie", return_value=youtube_movie):
+            movie = self.manager.create_movie(Url(YOUTUBE_URL))
+
+        self.assertIs(movie, youtube_movie)
+        get.assert_not_called()
 
 
 if __name__ == "__main__":
