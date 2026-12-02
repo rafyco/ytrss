@@ -9,7 +9,7 @@ from io import StringIO
 from ytrss.configuration.entity.configuration_data import YtrssConfiguration
 from ytrss.core.entity.movie import Movie, MovieError
 from ytrss.core.helpers.typing import Url
-from ytrss.plugins.youtube_dl.wrapper import youtube_main_wrapper, YtDlsArguments
+from ytrss.plugins.youtube_dl.wrapper import youtube_with_cookie_fallback
 
 
 class InvalidDataMovieError(MovieError):
@@ -29,8 +29,8 @@ class YouTubeMovie(Movie):
         self._json_data = self._get_movie_data()
 
     def _get_movie_data(self) -> Dict[str, str]:
-        _, json_output, self._error = youtube_main_wrapper(
-            *YtDlsArguments(self._configuration).default_args,
+        _, json_output, self._error = youtube_with_cookie_fallback(
+            self._configuration,
             '--dump-json',
             self._url
         )
