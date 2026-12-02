@@ -38,6 +38,10 @@ The program in basic version use `youtube_dl` script to download files, so it co
 with all services implements by this library. However user can extends this capabilities by
 his own custom plugins with external Downloaders.
 
+A built-in plugin also downloads the latest episodes of Polskie Radio shows, which `yt-dlp`
+does not support. Use the show page as a source url, for example
+``https://www.polskieradio.pl/<station>/audycje/<show-name>,<id>``.
+
 Requires
 --------
 
