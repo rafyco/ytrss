@@ -18,6 +18,12 @@ from ytrss.core.managers.manager_service import ManagerService, default_manager_
 from ytrss.database.database import DatabaseStatus
 
 NOT_READY_CAUSES = ("Premieres in", "This live event will begin in")
+LOCK_DIR = "/tmp/ytrss"
+
+
+def movie_lock_path(identity: str) -> str:
+    """ Path of the lock file that is held while a movie is downloaded """
+    return os.path.join(LOCK_DIR, f"movie-{identity}.lock")
 
 
 def report_movie_error(error: MovieErrorData, manager_service: ManagerService) -> None:
@@ -58,9 +64,9 @@ async def download_task(
     The function make a lock on movie, download it and send to destination. It also checks if file
     can be downloaded and return with False value if not.
     """
-    os.makedirs('/tmp/ytrss', exist_ok=True)
+    os.makedirs(LOCK_DIR, exist_ok=True)
     try:
-        with Mutex(f'/tmp/ytrss/movie-{movie.identity}.lock'):
+        with Mutex(movie_lock_path(movie.identity)):
             if not manager_service.database.is_new(movie, destination_id):
                 return False
             if not movie.is_ready:

@@ -83,6 +83,13 @@ class PluginManager(BasePlugin):
                 pass
         raise SourceDownloaderError()
 
+    def check_movie(self, movie: Movie) -> Optional[str]:
+        for plugin in self._plugins:
+            problem = plugin.check_movie(movie)  # pylint: disable=E1128
+            if problem is not None:
+                return problem
+        return None
+
     def modify_res_files(self, downloaded_movie: DownloadedMovie) -> None:
         for plugin in self._plugins:
             # try:

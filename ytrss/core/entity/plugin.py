@@ -49,6 +49,13 @@ class BasePlugin(metaclass=abc.ABCMeta):
     def modify_res_files(self, downloaded_movie: DownloadedMovie) -> None:
         """ Method that modify downloaded files. """
 
+    def check_movie(self, movie: Movie) -> Optional[str]:  # pylint: disable=W0613
+        """ Method that checks why a movie cannot be downloaded.
+
+        It returns the text of a problem, or None when the plugin finds none.
+        """
+        return None
+
 
 class Plugin(BasePlugin):
     """ An implementation of plugin that not return any of new objects.
