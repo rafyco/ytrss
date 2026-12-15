@@ -10,7 +10,8 @@ from ytrss.core.entity.source_downloader import SourceDownloader
 from ytrss.core.helpers.typing import Url
 from ytrss.plugins.youtube_dl.movie import YouTubeMovie
 from ytrss.plugins.youtube_dl.source_downloader import YouTubeDlSourceDownloader
-from ytrss.plugins.youtube_dl.youtube_downloader import YouTubeDownloader
+from ytrss.plugins.youtube_dl.wrapper import youtube_main_wrapper
+from ytrss.plugins.youtube_dl.youtube_downloader import YouTubeDownloader, download_error
 
 
 class YouTubeDlPlugin(Plugin):
@@ -29,3 +30,11 @@ class YouTubeDlPlugin(Plugin):
 
     def create_source_downloader(self, source: Source) -> Optional[SourceDownloader]:
         return YouTubeDlSourceDownloader(source, self._configuration)
+
+    def check_movie(self, movie: Movie) -> Optional[str]:
+        if not isinstance(movie, YouTubeMovie):
+            return None
+        status, _, stderr = youtube_main_wrapper(self._configuration, '--simulate', movie.url, download=True)
+        if status != 0:
+            return str(download_error(status, stderr))
+        return None

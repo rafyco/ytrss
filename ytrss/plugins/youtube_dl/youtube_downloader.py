@@ -12,7 +12,7 @@ from ytrss.plugins.youtube_dl.movie import YouTubeMovie
 from ytrss.plugins.youtube_dl.wrapper import youtube_main_wrapper
 
 
-def _download_error(status: int, stderr: str) -> DownloadMovieError:
+def download_error(status: int, stderr: str) -> DownloadMovieError:
     """ Create an error from yt_dlp output, without its WARNING lines """
     errors = [line.strip() for line in stderr.splitlines() if line.startswith("ERROR:")]
     message = "\n".join(errors) or f"yt_dlp raise with state: {status}"
@@ -54,7 +54,7 @@ class YouTubeDownloader:
             )
 
             if status != 0:
-                raise _download_error(status, stderr)
+                raise download_error(status, stderr)
 
             for extension in ['mp3', 'mp4', 'webm', 'mkv', 'ogg']:
                 full_file_name = Path(f"{self._movie.identity}.{extension}")
