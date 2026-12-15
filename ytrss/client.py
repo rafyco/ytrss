@@ -13,6 +13,7 @@ from ytrss.commands.daemon import DaemonCommand
 from ytrss.commands.download import DownloadCommand
 from ytrss.commands.errors import ErrorsCommand
 from ytrss.commands.generate import GenerateCommand
+from ytrss.commands.progress import ProgressCommand
 from ytrss.commands.run import RunCommand
 from ytrss.commands.url import UrlCommand
 from ytrss.commands.version import VersionCommand
@@ -32,7 +33,8 @@ __subcommands__: List[BaseCommand] = [
     ConfigurationCommand(),
     DownloadCommand(),
     UrlCommand(),
-    ErrorsCommand()
+    ErrorsCommand(),
+    ProgressCommand()
 ]
 
 
