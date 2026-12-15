@@ -3,7 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
 from sqlite3 import Connection
-from typing import Iterable, Iterator, Tuple, Optional
+from typing import Iterable, Iterator, List, Sequence, Tuple, Optional
 
 from ytrss.configuration.entity.configuration_data import YtrssConfiguration
 
@@ -12,7 +12,29 @@ from ytrss.core.entity.movie import Movie, MovieError
 from ytrss.core.helpers.logging import logger
 from ytrss.core.managers.plugin_manager import PluginManager
 
-from ytrss.database.database import Database, DatabaseStatus, MovieErrorCallback, MovieSelect, get_movie_id
+from ytrss.database.database import (
+    Database,
+    DatabaseStatus,
+    MovieErrorCallback,
+    MovieSelect,
+    MovieTask,
+    StoredError,
+    get_movie_id
+)
+
+_TASK_COLUMNS = "identity, url, destination, title, state, created"
+_STATE_ORDER = (DatabaseStatus.PROGRESS, DatabaseStatus.ERROR, DatabaseStatus.WAIT)
+
+
+def _task_from_row(row: Tuple[str, str, str, Optional[str], str, str]) -> MovieTask:
+    return MovieTask(
+        identity=row[0],
+        url=row[1],
+        destination=DestinationId(row[2]),
+        title=row[3],
+        state=DatabaseStatus(row[4]),
+        created=datetime.fromisoformat(row[5])
+    )
 
 
 class SqliteDatabase(Database):
@@ -137,4 +159,41 @@ class SqliteDatabase(Database):
     def clear_errors(self, destination: DestinationId) -> None:
         with self._database_handler() as conn:
             conn.execute('DELETE FROM movie_errors WHERE destination = ?', (destination,))
+            conn.commit()
+
+    def errors(self) -> List[StoredError]:
+        with self._database_handler() as conn:
+            rows = conn.execute(
+                'SELECT destination, error_type, created FROM movie_errors ORDER BY destination, created, rowid'
+            ).fetchall()
+        return [StoredError(DestinationId(row[0]), row[1], datetime.fromisoformat(row[2])) for row in rows]
+
+    def tasks(self, states: Sequence[DatabaseStatus]) -> List[MovieTask]:
+        if len(states) == 0:
+            return []
+        order = " ".join(f"WHEN ? THEN {index}" for index, _ in enumerate(_STATE_ORDER))
+        placeholders = ", ".join("?" for _ in states)
+        with self._database_handler() as conn:
+            rows = conn.execute(
+                f'''
+                    SELECT {_TASK_COLUMNS}
+                    FROM movies_tasks
+                    WHERE state IN ({placeholders})
+                    ORDER BY CASE state {order} ELSE {len(_STATE_ORDER)} END, created, rowid
+                ''',
+                (*[state.value for state in states], *[state.value for state in _STATE_ORDER])
+            ).fetchall()
+        return [_task_from_row(row) for row in rows]
+
+    def get_task(self, identity: str) -> Optional[MovieTask]:
+        with self._database_handler() as conn:
+            row = conn.execute(
+                f'SELECT {_TASK_COLUMNS} FROM movies_tasks WHERE identity = ?',
+                (identity,)
+            ).fetchone()
+        return _task_from_row(row) if row is not None else None
+
+    def set_title(self, identity: str, title: str) -> None:
+        with self._database_handler() as conn:
+            conn.execute('UPDATE movies_tasks SET title = ? WHERE identity = ?', (title, identity))
             conn.commit()

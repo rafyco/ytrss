@@ -1,9 +1,10 @@
+from dataclasses import dataclass
 from datetime import datetime
 import abc
 
 from enum import Enum
 
-from typing import Callable, Iterable, Tuple, Optional, Union
+from typing import Callable, Iterable, List, Sequence, Tuple, Optional, Union
 
 from ytrss.configuration.entity.destination_info import DestinationId
 from ytrss.core.entity.downloaded_movie import DownloadedMovie
@@ -31,6 +32,25 @@ class DatabaseStatus(Enum):
     DONE = "done"
     ERROR = "error"
     DELETED = "deleted"
+
+
+@dataclass(frozen=True)
+class StoredError:
+    """ An error type remembered for a destination """
+    destination: DestinationId
+    error_type: str
+    created: datetime
+
+
+@dataclass(frozen=True)
+class MovieTask:
+    """ A movie task stored in database """
+    identity: str
+    url: str
+    destination: DestinationId
+    title: Optional[str]
+    state: DatabaseStatus
+    created: datetime
 
 
 class Database(metaclass=abc.ABCMeta):
@@ -69,3 +89,22 @@ class Database(metaclass=abc.ABCMeta):
     @abc.abstractmethod
     def clear_errors(self, destination: DestinationId) -> None:
         """ Forget all errors of destination. """
+
+    @abc.abstractmethod
+    def errors(self) -> List[StoredError]:
+        """ Get errors remembered now, ordered by destination and date. """
+
+    @abc.abstractmethod
+    def tasks(self, states: Sequence[DatabaseStatus]) -> List[MovieTask]:
+        """ Get movie tasks in given states.
+
+        The order is stable: progress, error, wait (other states after them), then by date of create.
+        """
+
+    @abc.abstractmethod
+    def get_task(self, identity: str) -> Optional[MovieTask]:
+        """ Get a movie task by its identity. """
+
+    @abc.abstractmethod
+    def set_title(self, identity: str, title: str) -> None:
+        """ Save title of a movie task. """
