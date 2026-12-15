@@ -41,9 +41,13 @@ class SqliteDatabase(Database):
                     created TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     try INT DEFAULT 0,
                     state CHAR(10) DEFAULT "wait",
-                    comment TEXT
+                    comment TEXT,
+                    title TEXT
                 )
             ''')
+            columns = [row[1] for row in conn.execute('PRAGMA table_info(movies_tasks)').fetchall()]
+            if "title" not in columns:
+                conn.execute('ALTER TABLE movies_tasks ADD COLUMN title TEXT')
             conn.execute('''
                 CREATE TABLE IF NOT EXISTS movie_errors (
                     destination TEXT NOT NULL,
@@ -52,6 +56,7 @@ class SqliteDatabase(Database):
                     UNIQUE(destination, error_type)
                 )
             ''')
+            conn.commit()
 
     def change_type(self, movie: MovieSelect, db_type: DatabaseStatus) -> None:
         with self._database_handler() as conn:
@@ -99,10 +104,10 @@ class SqliteDatabase(Database):
         """
         try:
             with self._database_handler() as conn:
-                conn.execute(f'''
-                    INSERT INTO movies_tasks (identity, url, destination)
-                    VALUES ('{movie.identity}', '{movie.url}', '{destination}')
-                ''')
+                conn.execute(
+                    'INSERT INTO movies_tasks (identity, url, destination, title) VALUES (?, ?, ?, ?)',
+                    (movie.identity, movie.url, destination, movie.title)
+                )
                 conn.commit()
         except sqlite3.IntegrityError:
             return False
