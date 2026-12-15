@@ -1,5 +1,5 @@
 import re
-from typing import Optional
+from typing import List, Optional, Sequence
 
 ERROR_MARK = "ERROR:"
 MAX_ERROR_TYPE_LENGTH = 200
@@ -30,3 +30,14 @@ def error_type(cause: str) -> str:
         message = first_line(cause)
     message = re.sub(r"^\[[^\]]+\] \S+?: ", "", message.strip())
     return re.sub(r"\d+", "#", message)[:MAX_ERROR_TYPE_LENGTH]
+
+
+def format_table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> List[str]:
+    """
+    Return lines of a table with columns aligned to the left, the last column is not padded
+    """
+    widths = [max(len(row[index]) for row in [header, *rows]) for index in range(len(header))]
+    return [
+        "  ".join(value.ljust(widths[index]) if index < len(row) - 1 else value for index, value in enumerate(row))
+        for row in [header, *rows]
+    ]
